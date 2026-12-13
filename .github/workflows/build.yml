@@ -1,0 +1,41 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Provide build.sh tools from the preinstalled Android SDK
+        run: |
+          BT=36.0.0
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36" "build-tools;$BT" > /dev/null
+          T=$RUNNER_TEMP/tools && mkdir -p "$T"
+          ln -s "$ANDROID_HOME/platforms/android-36/android.jar" "$T/android.jar"
+          ln -s "$ANDROID_HOME/build-tools/$BT/aapt2" "$T/aapt2"
+          ln -s "$ANDROID_HOME/build-tools/$BT/lib/d8.jar" "$T/r8.jar"
+          ln -s "$ANDROID_HOME/build-tools/$BT/lib/apksigner.jar" "$T/apksig-8.13.0.jar"
+          echo "TOOLS=$T" >> "$GITHUB_ENV"
+
+      - run: ./build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mp3-crash-demo
+          path: build/mp3-crash-demo.apk
+
+      - name: Attach APK to release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" build/mp3-crash-demo.apk --generate-notes
