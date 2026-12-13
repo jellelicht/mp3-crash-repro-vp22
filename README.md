@@ -23,3 +23,15 @@ Prebuilt APK: see Releases (tags `v*`), or the artifact of any CI run.
     adb logcat -c
     adb shell am start -n demo.mp3crash/.MainActivity [--ei pools N] [--ei repeat N]
     adb logcat | grep -E 'Scudo ERROR|C2SoftMtkMp3Dec|died'
+
+## Crashing the app itself
+
+By default only the codec service dies; the app just loses its decoders. Under load
+(`--ei pools 4 --ei repeat 16`), a decoder being set up while the service is down can
+take the app process down too (seen within 2 min, not every run):
+
+    Abort message: 'Check failed: transResult.isOk() Codec2 service "default"does not have IConfigurable.'
+      Codec2Client::CreateFromService <- CCodec::allocate
+
+    SIGSEGV (null pointer dereference; seen with a larger sound set)
+      CCodecConfig::getReflectedFormat <- CCodec::configure
